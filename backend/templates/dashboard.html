@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Retail Analytics</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js">
+    </script>
+
+    <style>
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 24px;
+            background: #f3f4f6;
+            color: #1f2937;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #64748b;
+            margin-bottom: 24px;
+        }
+
+        .kpis {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+        }
+
+        .charts {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 1000px) {
+            .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 600px) {
+            .charts { grid-template-columns: 1fr; }
+        }
+
+        section {
+            background: white;
+            padding: 18px;
+            border-radius: 10px;
+            min-width: 0;
+            box-shadow: 0 2px 6px #00000008;
+        }
+
+        .kpis h2 {
+            color: #1d4ed8;
+            font-size: 24px;
+            margin-bottom: 0;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        select, button {
+            padding: 10px 14px;
+            border-radius: 6px;
+            border: 1px solid #d1d5db;
+            font-size: 14px;
+        }
+
+        button {
+            background: #1d4ed8;
+            color: white;
+            cursor: pointer;
+        }
+
+        .refresh-actions {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        #actualiser {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #actualiser:hover:not(:disabled) {
+            background: #1e40af;
+        }
+
+        #actualiser:disabled svg {
+            animation: rotation 1s linear infinite;
+        }
+
+        @keyframes rotation {
+            to { transform: rotate(360deg); }
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .information {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .table-section {
+            margin-top: 24px;
+        }
+
+        .table-scroll {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+        }
+
+        th {
+            background: #f3f4f6;
+        }
+
+        #error {
+            color: #b91c1c;
+        }
+
+        #derniere-actualisation {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <h1>Retail Analytics</h1>
+
+    <p class="subtitle">
+        Tableau de bord commercial - RetailMarket
+    </p>
+
+    <div class="toolbar">
+
+        <label for="filtre-region">Région :</label>
+
+        <select id="filtre-region">
+            <option value="">Toutes les régions</option>
+        </select>
+
+        <div class="refresh-actions">
+            <span id="derniere-actualisation"></span>
+            <button id="actualiser" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"
+                     aria-hidden="true">
+                    <path d="M20 7v5h-5M4 17v-5h5"/>
+                    <path d="M6 8a7 7 0 0 1 12-2l2 6M4 12l2 6a7 7 0 0 0 12-2"/>
+                </svg>
+                Actualiser
+            </button>
+        </div>
+
+    </div>
+
+    <p class="information">
+        Les KPI, les catégories et le top produits
+        sont globaux. Le filtre région concerne les
+        ventes régionales et les magasins.
+    </p>
+
+    <div class="kpis">
+
+        <section>
+            Chiffre d'affaires global
+            <h2 id="ca">--</h2>
+        </section>
+
+        <section>
+            Marge commerciale globale
+            <h2 id="marge">--</h2>
+        </section>
+
+        <section>
+            Nombre de commandes
+            <h2 id="commandes">--</h2>
+        </section>
+
+        <section>
+            Panier moyen
+            <h2 id="panier">--</h2>
+        </section>
+
+    </div>
+
+    <div class="charts">
+
+        <section>
+            <h3>Catégories</h3>
+
+            <div class="chart-container">
+                <canvas id="categories"></canvas>
+            </div>
+        </section>
+
+        <section>
+            <h3>Régions</h3>
+
+            <div class="chart-container">
+                <canvas id="regions"></canvas>
+            </div>
+        </section>
+
+        <section>
+            <h3>Top produits</h3>
+
+            <div class="chart-container">
+                <canvas id="produits"></canvas>
+            </div>
+        </section>
+
+        <section>
+            <h3>Magasins</h3>
+
+            <div class="chart-container">
+                <canvas id="magasins"></canvas>
+            </div>
+        </section>
+
+    </div>
+
+    <section class="table-section">
+
+        <h3>Performance détaillée des magasins</h3>
+
+        <div class="table-scroll">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Magasin</th>
+                        <th>Ville</th>
+                        <th>Région</th>
+                        <th>Chiffre d'affaires</th>
+                        <th>Marge</th>
+                        <th>Commandes</th>
+                        <th>Panier moyen</th>
+                    </tr>
+                </thead>
+
+                <tbody id="table-magasins">
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+    <p id="error"></p>
+
+    <script>
+
+        const graphiques = {};
+
+        const euro = valeur =>
+            valeur == null
+                ? "--"
+                : Number(valeur).toLocaleString("fr-FR", {
+                    style: "currency",
+                    currency: "EUR"
+                });
+
+
+        const entier = valeur =>
+            valeur == null
+                ? "--"
+                : Number(valeur).toLocaleString("fr-FR");
+
+
+        async function getData(url) {
+
+            const response = await fetch(url);
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Erreur HTTP " + response.status +
+                    " : " + url
+                );
+            }
+
+            return response.json();
+        }
+
+        async function afficherKPI() {
+
+            const k = await getData("/api/kpi");
+
+            document.getElementById("ca")
+                .textContent = euro(k.ca_total);
+
+            document.getElementById("marge")
+                .textContent = euro(k.marge_totale);
+
+            document.getElementById("commandes")
+                .textContent = entier(k.nb_commandes);
+
+            document.getElementById("panier")
+                .textContent = euro(k.panier_moyen);
+        }
+
+
+        function graphique(
+            data,
+            id,
+            label,
+            value,
+            titre,
+            type = "bar"
+        ) {
+
+            if (graphiques[id]) {
+
+                graphiques[id].destroy();
+            }
+
+            graphiques[id] = new Chart(
+
+                document.getElementById(id),
+
+                {
+
+                    type: type,
+
+                    data: {
+
+                        labels: data.map(
+                            x => x[label]
+                        ),
+
+                        datasets: [{
+
+                            label: value,
+
+                            data: data.map(
+                                x => Number(x[value])
+                            ),
+
+                            backgroundColor: type === "doughnut"
+                                ? [
+                                    "#6395d6",
+                                    "#df7189",
+                                    "#e8a654",
+                                    "#efcd68",
+                                    "#7dbbc0"
+                                ]
+                                : "#a8c9eb",
+
+                            borderRadius: 0
+
+                        }]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: true,
+
+                        indexAxis: "x",
+
+                        plugins: {
+
+                            legend: {
+                                display: true,
+                                 position: "top"
+                            }
+
+                        }
+
+                    }
+
+                }
+
+            );
+
+        }
+
+        async function chargerRegions() {
+
+            const data = await getData(
+                "/api/ventes/regions"
+            );
+
+            const select = document.getElementById(
+                "filtre-region"
+            );
+
+            const ancienneValeur = select.value;
+
+            select.replaceChildren();
+
+            select.add(
+                new Option("Toutes les régions", "")
+            );
+
+            const regions = [
+                ...new Set(
+                    data.map(x => x.region)
+                        .filter(Boolean)
+                )
+            ].sort();
+
+            for (const region of regions) {
+
+                select.add(
+                    new Option(region, region)
+                );
+
+            }
+
+            if (regions.includes(ancienneValeur)) {
+
+                select.value = ancienneValeur;
+
+            }
+        }
+
+
+        function afficherTableMagasins(magasins) {
+
+            const tbody = document.getElementById(
+                "table-magasins"
+            );
+
+            tbody.replaceChildren();
+
+            for (const magasin of magasins) {
+
+                const ligne = document.createElement("tr");
+
+                const valeurs = [
+
+                    magasin.nom,
+                    magasin.ville,
+                    magasin.region,
+                    euro(magasin.ca_total),
+                    euro(magasin.marge_totale),
+                    entier(magasin.nb_commandes),
+                    euro(magasin.panier_moyen)
+
+                ];
+
+                for (const valeur of valeurs) {
+
+                    const cellule = document.createElement("td");
+
+                    cellule.textContent = valeur ?? "--";
+
+                    ligne.appendChild(cellule);
+                }
+
+                tbody.appendChild(ligne);
+            }
+
+            if (magasins.length === 0) {
+
+                const ligne = tbody.insertRow();
+
+                const cellule = ligne.insertCell();
+
+                cellule.colSpan = 7;
+
+                cellule.textContent = "Aucun magasin trouvé.";
+            }
+
+        }
+
+
+        async function actualiserDashboard( rechargerRegions = false) {
+
+            const bouton = document.getElementById(
+                "actualiser"
+            );
+
+            const filtre = document.getElementById(
+                "filtre-region"
+            );
+
+            bouton.disabled = true;
+
+            filtre.disabled = true;
+
+            try {
+
+                document.getElementById("error")
+                    .textContent = "";
+
+
+                // 1. Charger la liste des régions
+
+                if (rechargerRegions) {
+
+                    await chargerRegions();
+                }
+
+
+                // 2. Récupérer le filtre sélectionné
+
+                const region = filtre.value;
+
+                const parametre = region
+                    ? "?region=" + encodeURIComponent(region)
+                    : "";
+
+
+                // 3. Construire les URL
+
+                const urlRegions =
+                    "/api/ventes/regions" + parametre;
+
+                const urlMagasins =
+                    "/api/magasins/performance" + parametre;
+
+
+                // 4. Récupérer les données
+
+                await afficherKPI();
+
+                const [
+                    categories,
+                    regions,
+                    produits,
+                    magasins
+                ] = await Promise.all([
+
+                    getData("/api/ventes/categories"),
+
+                    getData(urlRegions),
+
+                    getData("/api/produits/top?limit=10"),
+
+                    getData(urlMagasins)
+
+                ]);
+
+
+                // 5. Graphique des catégories
+
+                graphique(
+                    categories,
+                    "categories",
+                    "categorie",
+                    "ca_total",
+                    "Chiffre d'affaires"
+                );
+
+
+                // 6. Graphique des régions
+
+                graphique(
+                    regions,
+                    "regions",
+                    "region",
+                    "ca_total",
+                    "Chiffre d'affaires",
+                    "doughnut"
+                );
+
+
+                // 7. Graphique du top produits
+
+                graphique(
+                    produits,
+                    "produits",
+                    "nom",
+                    "quantite_vendue",
+                    "Quantité vendue",
+                    "bar"
+                );
+
+
+                // 8. Graphique des magasins
+
+                graphique(
+                    magasins,
+                    "magasins",
+                    "nom",
+                    "ca_total",
+                    "Chiffre d'affaires",
+                    "bar"
+                );
+
+
+                // 9. Tableau des magasins
+
+                afficherTableMagasins(magasins);
+
+
+                // 10. Heure de la dernière actualisation
+
+                document.getElementById(
+                    "derniere-actualisation"
+                ).textContent =
+                    "Actualisé à " +
+                    new Date().toLocaleTimeString("fr-FR");
+
+
+            } catch (e) {
+
+                document.getElementById("error")
+                    .textContent = e.message;
+
+            } finally {
+
+                bouton.disabled = false;
+
+                filtre.disabled = false;
+            }
+
+        }
+
+        document.getElementById("actualiser")
+            .addEventListener("click", () => {
+
+                actualiserDashboard(true);
+
+            });
+
+
+        document.getElementById("filtre-region")
+            .addEventListener("change", () => {
+
+                actualiserDashboard(false);
+
+            });
+
+
+        actualiserDashboard(true);
+
+
+    </script>
+
+</body>
+
+</html>
